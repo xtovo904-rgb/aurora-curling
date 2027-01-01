@@ -1,5 +1,9 @@
 # Aurora Curling · 极光冰壶
 
+[![make.fun](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
+[![rank](https://make.fun/badge/best-curling-game-20261228-2125/xtovo904-rgb/aurora-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
+[![reward](https://make.fun/badge/best-curling-game-20261228-2125/xtovo904-rgb/aurora-curling/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
+
 原创冰壶小游戏，为 make.fun 悬赏 “Make the best curling game” 准备的参赛作品（尚未提交）。
 深蓝夜冰 + 极光反光 + 霓虹营垒，你（珊瑚红）对阵 AI（冰青）。
 
