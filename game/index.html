@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aurora Curling · 极光冰壶</title>
+<style>
+  :root{
+    --ink:#eaf6ff; --dim:#9fc3dd; --panel:#0a1e38; --panel2:#0d2a4d;
+    --coral:#ff5a5f; --cyan:#35e0d4; --gold:#ffd166; --line:rgba(140,210,255,.28);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:radial-gradient(1200px 700px at 80% -10%, #123a6b 0%, #071426 55%, #040b18 100%);
+    color:var(--ink); overflow:hidden;
+    display:flex; flex-direction:column; align-items:center;
+  }
+  header{
+    width:min(1280px,100vw); padding:10px 18px 8px;
+    display:flex; align-items:center; justify-content:space-between; gap:14px;
+  }
+  .brand{display:flex; align-items:baseline; gap:12px; min-width:0;}
+  .brand h1{font-size:26px; letter-spacing:.14em; font-weight:800; white-space:nowrap;
+    background:linear-gradient(90deg,#b8fff4,#6fd3ff 45%,#c9a7ff); -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .brand span{color:var(--dim); font-size:13px; letter-spacing:.3em; white-space:nowrap;}
+  .scoreboard{display:flex; align-items:stretch; gap:8px;}
+  .sb{background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--line);
+    border-radius:12px; padding:6px 14px; text-align:center; min-width:96px;
+    box-shadow:0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);}
+  .sb .lab{font-size:11px; letter-spacing:.22em; color:var(--dim);}
+  .sb .val{font-size:26px; font-weight:800; line-height:1.05; font-variant-numeric:tabular-nums;}
+  .sb.you .val{color:var(--coral);} .sb.ai .val{color:var(--cyan);}
+  .sb .pips{font-size:11px; letter-spacing:2px; height:14px;}
+  .sb.you .pips{color:var(--coral);} .sb.ai .pips{color:var(--cyan);}
+  .hammer{font-size:15px; filter:drop-shadow(0 0 6px rgba(255,209,102,.8));}
+  main{width:min(1280px,100vw); padding:0 14px; flex:1; display:flex; align-items:center; min-height:0;}
+  .stage{position:relative; width:100%;}
+  canvas{display:block; width:100%; height:auto; max-height:calc(100vh - 196px);
+    border-radius:16px; border:1px solid rgba(140,210,255,.35);
+    box-shadow:0 24px 60px rgba(0,0,0,.55), 0 0 0 6px rgba(10,30,56,.55), 0 0 42px rgba(53,224,212,.14);
+    cursor:crosshair; background:#0a2c52;}
+  .banner{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; gap:10px; padding:24px; border-radius:16px;
+    background:radial-gradient(closest-side, rgba(4,14,30,.28), rgba(4,14,30,.72));}
+  .banner.hidden{display:none;}
+  .banner h2{font-size:clamp(30px,5vw,54px); letter-spacing:.12em; font-weight:800;
+    text-shadow:0 4px 24px rgba(0,0,0,.6);}
+  .banner p{color:#d7ecff; font-size:clamp(14px,1.6vw,18px); line-height:1.65; max-width:640px;
+    text-shadow:0 2px 10px rgba(0,0,0,.7);}
+  .banner .big{font-size:clamp(20px,2.6vw,30px); font-weight:700; color:var(--gold);}
+  button{font:inherit; cursor:pointer; border-radius:999px; border:1px solid var(--line);
+    background:linear-gradient(180deg,#16406f,#0d2a4d); color:var(--ink);
+    padding:9px 20px; font-weight:700; letter-spacing:.06em;
+    box-shadow:0 6px 16px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12);}
+  button:hover{filter:brightness(1.18);} button:focus-visible{outline:2px solid var(--gold); outline-offset:2px;}
+  .banner button{font-size:18px; padding:12px 34px; background:linear-gradient(180deg,#ff7a6b,#e83e4d); border-color:#ffb3ab;}
+  footer{width:min(1280px,100vw); padding:10px 18px 14px; display:flex; align-items:center; gap:16px;}
+  .msg{flex:1; font-size:16px; font-weight:600; min-height:24px;}
+  .msg small{display:block; color:var(--dim); font-weight:400; font-size:12.5px; margin-top:2px;}
+  .meters{display:flex; gap:14px; align-items:center;}
+  .meter{width:170px;}
+  .meter .lab{display:flex; justify-content:space-between; font-size:11px; letter-spacing:.18em; color:var(--dim); margin-bottom:4px;}
+  .bar{height:12px; border-radius:6px; background:#0a1e38; border:1px solid var(--line); overflow:hidden; position:relative;}
+  .bar i{display:block; height:100%; width:0%; border-radius:6px;
+    background:linear-gradient(90deg,#35e0d4,#ffd166 65%,#ff5a5f); transition:width .05s linear;}
+  .curlbar i{background:linear-gradient(90deg,#6fd3ff,#c9a7ff); position:absolute; left:50%;}
+  .curlbar .mid{position:absolute; left:50%; top:0; bottom:0; width:2px; background:rgba(255,255,255,.55);}
+  @media (max-width:900px){ .brand span{display:none;} .meter{width:110px;} .sb{min-width:74px; padding:5px 9px;} .sb .val{font-size:21px;} }
+  @media (prefers-reduced-motion:reduce){ .bar i{transition:none;} }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><h1>AURORA CURLING</h1><span>极 光 冰 壶</span></div>
+  <div class="scoreboard" aria-label="比分板">
+    <div class="sb"><div class="lab">END 局</div><div class="val" id="sbEnd">1/4</div><div class="pips" id="sbTurn">—</div></div>
+    <div class="sb you"><div class="lab">YOU 你 <span class="hammer" id="hamYou" title="hammer 先手（后投）">🔨</span></div>
+      <div class="val" id="sbYou">0</div><div class="pips" id="pipsYou">●●●●</div></div>
+    <div class="sb ai"><div class="lab">AI 对手 <span class="hammer" id="hamAi" title="hammer 先手（后投）" style="visibility:hidden">🔨</span></div>
+      <div class="val" id="sbAi">0</div><div class="pips" id="pipsAi">●●●●</div></div>
+  </div>
+</header>
+<main>
+  <div class="stage">
+    <canvas id="cv" width="1280" height="620" aria-label="冰壶赛场"></canvas>
+    <div class="banner" id="banner">
+      <h2 id="banTitle">极光冰壶</h2>
+      <p id="banText">4 局定胜负，每局双方各投 4 壶。移动鼠标瞄准，Q / E 调旋转，
+        按住鼠标蓄力、松开投壶；壶滑动时按住鼠标或空格刷冰，能让壶滑得更远、弯得更少。
+        离圆心最近的一方得分，hammer 🔨 是后投的先手优势。</p>
+      <p class="big" id="banBig"></p>
+      <button id="banBtn">开始比赛</button>
+    </div>
+  </div>
+</main>
+<footer>
+  <div class="msg"><span id="msg">准备开赛</span>
+    <small>鼠标瞄准 · 按住蓄力松开投壶 · Q/E 旋转 · 滑动中按住鼠标/空格刷冰 · 方向键微调 · R 重开 · M 静音</small></div>
+  <div class="meters">
+    <div class="meter"><div class="lab"><span>POWER 力度</span><span id="powVal">0%</span></div>
+      <div class="bar"><i id="powBar"></i></div></div>
+    <div class="meter"><div class="lab"><span>CURL 旋转</span><span id="curlVal">直</span></div>
+      <div class="bar curlbar"><span class="mid"></span><i id="curlBar"></i></div></div>
+    <button id="soundBtn" title="静音/开声">🔊</button>
+    <button id="restartBtn">重开</button>
+  </div>
+</footer>
+
+<script>
+"use strict";
+/* ============ Aurora Curling 极光冰壶 — original game, no external assets ============ */
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const W = 1280, H = 620;
+const SHEET = {x:64, y:56, w:1152, h:508};            // ice sheet
+const HOUSE = {x:1006, y:310, r:152};                  // house centre / outer ring
+const HACK  = {x:196, y:310};                          // delivery point
+const STONE_R = 17;
+const FRICTION = 52;                                   // px/s^2 deceleration
+const ENDS = 4, STONES_PER_END = 4;
+const COL = {you:'#ff5a5f', youDark:'#c22e3a', ai:'#35e0d4', aiDark:'#159a90', gold:'#ffd166'};
+
+const $ = id => document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const gauss=()=> (Math.random()+Math.random()+Math.random()-1.5)/1.5; // ~[-1,1]
+
+let S; // game state
+function newMatch(){
+  S = {phase:'menu', end:1, score:{you:0, ai:0}, hammer:'you',
+       stones:[], thrown:{you:0, ai:0}, turn:'ai', moving:null,
+       aim:{x:HOUSE.x, y:HOUSE.y}, curl:0, power:0, charging:false,
+       sweeping:false, particles:[], trail:[], msg:'', bannerCb:null,
+       lastEndText:'', shake:0, time:0};
+  S.bannerCb=()=>startEnd();
+  updateHUD();
+}
+function stonesLeft(team){ return STONES_PER_END - S.thrown[team]; }
+function other(t){ return t==='you' ? 'ai' : 'you'; }
+function teamName(t){ return t==='you' ? '你' : 'AI'; }
+
+/* ---------------- audio (WebAudio synth, mutable) ---------------- */
+let AC=null, muted=false, sweepGain=null;
+function audio(){
+  if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  if(AC && AC.state==='suspended') AC.resume();
+  return AC;
+}
+function tone(f,dur,type,vol,slideTo){
+  if(muted || !audio()) return;
+  const t=AC.currentTime, o=AC.createOscillator(), g=AC.createGain();
+  o.type=type||'sine'; o.frequency.setValueAtTime(f,t);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+  g.gain.setValueAtTime(vol||.12,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t+dur+.02);
+}
+function noiseBurst(dur,vol,freq){
+  if(muted || !audio()) return;
+  const n=Math.floor(AC.sampleRate*dur), buf=AC.createBuffer(1,n,AC.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n);
+  const src=AC.createBufferSource(); src.buffer=buf;
+  const f=AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq||1800; f.Q.value=.8;
+  const g=AC.createGain(); g.gain.value=vol;
+  src.connect(f).connect(g).connect(AC.destination); src.start();
+}
+function sweepSound(on){
+  if(!audio()) return;
+  if(on && !sweepGain && !muted){
+    const n=AC.sampleRate, buf=AC.createBuffer(1,n,AC.sampleRate), d=buf.getChannelData(0);
+    for(let i=0;i<n;i++) d[i]=Math.random()*2-1;
+    const src=AC.createBufferSource(); src.buffer=buf; src.loop=true;
+    const f=AC.createBiquadFilter(); f.type='highpass'; f.frequency.value=2600;
+    sweepGain=AC.createGain(); sweepGain.gain.value=.045;
+    src.connect(f).connect(sweepGain).connect(AC.destination); src.start();
+    sweepGain._src=src;
+  } else if(!on && sweepGain){ try{sweepGain._src.stop();}catch(e){} sweepGain=null; }
+}
+
+/* ---------------- ice texture (pre-rendered, procedural) ---------------- */
+const ice = document.createElement('canvas'); ice.width=W; ice.height=H;
+(function paintIce(){
+  const c = ice.getContext('2d');
+  const g = c.createLinearGradient(0,0,W,H);
+  g.addColorStop(0,'#0d3464'); g.addColorStop(.45,'#0a2c56'); g.addColorStop(1,'#071f42');
+  c.fillStyle=g; c.fillRect(0,0,W,H);
+  // aurora reflections
+  const ribbons=[['rgba(53,224,212,.20)',120,60],['rgba(120,90,255,.16)',300,90],['rgba(80,200,255,.14)',470,55]];
+  for(const [col,y,amp] of ribbons){
+    c.beginPath();
+    for(let x=0;x<=W;x+=16){ const yy=y+Math.sin(x/210+y)*amp*.45+Math.sin(x/67)*8; x===0?c.moveTo(x,yy):c.lineTo(x,yy); }
+    c.strokeStyle=col; c.lineWidth=64; c.lineCap='round';
+    c.shadowColor=col; c.shadowBlur=46; c.stroke(); c.shadowBlur=0;
+  }
+  // sheet
+  const sx=SHEET.x, sy=SHEET.y, sw=SHEET.w, sh=SHEET.h;
+  const sg=c.createLinearGradient(sx,sy,sx+sw,sy+sh);
+  sg.addColorStop(0,'rgba(190,228,255,.20)'); sg.addColorStop(.5,'rgba(150,205,250,.10)'); sg.addColorStop(1,'rgba(190,228,255,.16)');
+  c.fillStyle=sg; roundRect(c,sx,sy,sw,sh,26); c.fill();
+  c.strokeStyle='rgba(170,225,255,.55)'; c.lineWidth=2; roundRect(c,sx,sy,sw,sh,26); c.stroke();
+  // pebble speckle + scratches (seeded-ish)
+  let seed=42; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
+  for(let i=0;i<5200;i++){
+    c.fillStyle=`rgba(230,248,255,${.05+rnd()*.16})`;
+    c.fillRect(sx+rnd()*sw, sy+rnd()*sh, 1.6, 1.6);
+  }
+  c.strokeStyle='rgba(220,242,255,.10)'; c.lineWidth=1;
+  for(let i=0;i<90;i++){
+    const x=sx+rnd()*sw, y=sy+rnd()*sh, a=rnd()*Math.PI, l=18+rnd()*70;
+    c.beginPath(); c.moveTo(x,y); c.lineTo(x+Math.cos(a)*l, y+Math.sin(a)*l*.25); c.stroke();
+  }
+  // centre line + hog / tee / back lines
+  c.strokeStyle='rgba(200,235,255,.35)'; c.lineWidth=2; c.setLineDash([10,8]);
+  c.beginPath(); c.moveTo(sx+16,HOUSE.y); c.lineTo(sx+sw-16,HOUSE.y); c.stroke(); c.setLineDash([]);
+  const vline=(x,col,w)=>{ c.strokeStyle=col; c.lineWidth=w||3;
+    c.beginPath(); c.moveTo(x,sy+10); c.lineTo(x,sy+sh-10); c.stroke(); };
+  vline(HACK.x-46,'rgba(255,209,102,.55)');                 // hack line
+  vline(560,'rgba(255,90,95,.75)',4);                       // hog line
+  vline(HOUSE.x,'rgba(200,235,255,.5)');                    // tee line
+  vline(HOUSE.x+HOUSE.r+34,'rgba(255,90,95,.75)',4);        // back line
+  label(c,'HOG LINE',560,sy+26); label(c,'BACK LINE',HOUSE.x+HOUSE.r+34,sy+26);
+  // house rings (neon)
+  const rings=[[HOUSE.r,'rgba(53,120,255,.34)','#5aa2ff'],[104,'rgba(240,248,255,.30)','#eaf6ff'],
+               [58,'rgba(255,70,80,.40)','#ff6b72'],[24,'rgba(240,248,255,.85)','#ffffff']];
+  for(const [r,fill,edge] of rings){
+    c.beginPath(); c.arc(HOUSE.x,HOUSE.y,r,0,Math.PI*2);
+    c.fillStyle=fill; c.fill();
+    c.strokeStyle=edge; c.lineWidth=3; c.shadowColor=edge; c.shadowBlur=14; c.stroke(); c.shadowBlur=0;
+  }
+  c.beginPath(); c.arc(HOUSE.x,HOUSE.y,5,0,Math.PI*2); c.fillStyle='#0a2c56'; c.fill();
+  // hack
+  c.fillStyle='rgba(10,25,48,.85)'; roundRect(c,HACK.x-34,HACK.y-26,16,52,5); c.fill();
+  c.strokeStyle='rgba(255,209,102,.8)'; c.lineWidth=2; roundRect(c,HACK.x-34,HACK.y-26,16,52,5); c.stroke();
+  function label(c,t,x,y){ c.save(); c.fillStyle='rgba(210,238,255,.75)';
+    c.font='700 12px "Segoe UI",sans-serif'; c.textAlign='center'; c.fillText(t,x,y); c.restore(); }
+  function roundRect(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y);
+    c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+})();
+
+/* ---------------- physics ---------------- */
+function throwStone(team, angle, speed, curl){
+  const st={team, x:HACK.x, y:HACK.y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
+            spin:curl, rot:Math.random()*6.28, alive:true, id:S.stones.length};
+  S.stones.push(st); S.thrown[team]++; S.moving=st; S.phase='moving';
+  S.trail=[]; noiseBurst(.35,.10,900);
+  setMsg(team==='you' ? '壶出手了 — 按住鼠标/空格刷冰！' : 'AI 投壶…', '');
+  updateHUD();
+  return st;
+}
+function stepPhysics(dt){
+  const sub=4, h=dt/sub;
+  for(let s=0;s<sub;s++){
+    for(const st of S.stones){
+      if(!st.alive) continue;
+      const sp=Math.hypot(st.vx,st.vy);
+      if(sp<=0) continue;
+      const sweeping = S.sweeping && st===S.moving && st.team==='you';
+      const fric = FRICTION*(sweeping?0.52:1);
+      // curl: lateral accel, stronger as stone slows; sweeping straightens it
+      const curlA = st.spin * clamp(1500/(sp+70),0,13) * (sweeping?0.42:1);
+      const px=-st.vy/sp, py=st.vx/sp;
+      st.vx += px*curlA*h; st.vy += py*curlA*h;
+      const ns=Math.max(0, sp - fric*h);
+      if(ns===0){ st.vx=0; st.vy=0; } else { const k=ns/sp; st.vx*=k; st.vy*=k; }
+      st.x+=st.vx*h; st.y+=st.vy*h;
+      st.rot += st.spin*h*1.6 + sp*h*.004;
+      // out of play: sides / back line / behind hack
+      if(st.y < SHEET.y-6 || st.y > SHEET.y+SHEET.h+6 ||
+         st.x > HOUSE.x+HOUSE.r+52 || st.x < SHEET.x-10){
+        st.alive=false; st.vx=st.vy=0;
+        burst(st.x, clamp(st.y,SHEET.y,SHEET.y+SHEET.h), '#bfe6ff', 14);
+      }
+    }
+    // collisions (equal mass, restitution)
+    const live=S.stones.filter(t=>t.alive);
+    for(let i=0;i<live.length;i++) for(let j=i+1;j<live.length;j++){
+      const a=live[i], b=live[j], dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy), min=STONE_R*2;
+      if(d>0 && d<min){
+        const nx=dx/d, ny=dy/d, overlap=(min-d)/2;
+        a.x-=nx*overlap; a.y-=ny*overlap; b.x+=nx*overlap; b.y+=ny*overlap;
+        const rvx=b.vx-a.vx, rvy=b.vy-a.vy, vn=rvx*nx+rvy*ny;
+        if(vn<0){
+          const e=0.92, imp=-(1+e)*vn/2;
+          a.vx-=imp*nx; a.vy-=imp*ny; b.vx+=imp*nx; b.vy+=imp*ny;
+          a.spin*=.6; b.spin*=.6;
+          if(Math.abs(vn)>26){ noiseBurst(.09,clamp(Math.abs(vn)/900,.03,.22),2400);
+            burst((a.x+b.x)/2,(a.y+b.y)/2,'#ffffff',10); S.shake=Math.min(5,Math.abs(vn)/46); }
+        }
+      }
+    }
+  }
+  // sweep particles / trail
+  if(S.moving && S.moving.alive){
+    const m=S.moving, sp=Math.hypot(m.vx,m.vy);
+    if(sp>4){
+      S.trail.push({x:m.x,y:m.y,life:1,sweep:S.sweeping&&m.team==='you'});
+      if(S.trail.length>90) S.trail.shift();
+      if(S.sweeping && m.team==='you'){
+        const fx=m.x+m.vx/sp*34, fy=m.y+m.vy/sp*34;
+        for(let i=0;i<3;i++) S.particles.push({x:fx+(Math.random()-.5)*30, y:fy+(Math.random()-.5)*30,
+          vx:-m.vx*.14+(Math.random()-.5)*70, vy:-m.vy*.14+(Math.random()-.5)*70,
+          life:.55, col:Math.random()<.5?'#ffd166':'#aef3ff', r:1.6+Math.random()*2.2});
+      }
+    }
+  }
+  for(const p of S.particles){ p.x+=p.vx*dt; p.y+=p.vy*dt; p.life-=dt; }
+  S.particles=S.particles.filter(p=>p.life>0);
+  for(const t of S.trail) t.life-=dt*.55;
+  S.trail=S.trail.filter(t=>t.life>0);
+}
+function burst(x,y,col,n){
+  for(let i=0;i<n;i++){ const a=Math.random()*6.28, v=30+Math.random()*110;
+    S.particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.5,col,r:1.5+Math.random()*2}); }
+}
+function allStopped(){
+  return S.stones.every(st=>!st.alive || (st.vx===0&&st.vy===0));
+}
+function scoreEnd(){
+  const inHouse=S.stones.filter(st=>st.alive && dist(st,HOUSE)<=HOUSE.r+4)
+    .sort((a,b)=>dist(a,HOUSE)-dist(b,HOUSE));
+  if(!inHouse.length) return {team:null, pts:0, shot:null};
+  const win=inHouse[0].team;
+  const oppBest=inHouse.find(st=>st.team!==win);
+  const limit=oppBest?dist(oppBest,HOUSE):Infinity;
+  const pts=inHouse.filter(st=>st.team===win && dist(st,HOUSE)<limit).length;
+  return {team:win, pts, shot:inHouse[0]};
+}
+
+/* ---------------- AI ---------------- */
+function aiThrow(){
+  const myBest=S.stones.filter(s=>s.alive&&s.team==='ai').sort((a,b)=>dist(a,HOUSE)-dist(b,HOUSE))[0];
+  const oppBest=S.stones.filter(s=>s.alive&&s.team==='you').sort((a,b)=>dist(a,HOUSE)-dist(b,HOUSE))[0];
+  const iAmShot = myBest && (!oppBest || dist(myBest,HOUSE)<dist(oppBest,HOUSE));
+  let tx=HOUSE.x, ty=HOUSE.y, extra=0, curl=(Math.random()<.5?-1:1)*(.35+Math.random()*.4);
+  if(oppBest && dist(oppBest,HOUSE)<=HOUSE.r && !iAmShot && Math.random()<.82){
+    tx=oppBest.x; ty=oppBest.y; extra=118; curl*=.35;              // takeout
+  } else if(iAmShot && stonesLeft('you')>0 && Math.random()<.55){
+    tx=HOUSE.x-238; ty=HOUSE.y+(myBest.y>HOUSE.y?52:-52); extra=-6; // guard
+  } else {
+    tx=HOUSE.x+gauss()*26; ty=HOUSE.y+gauss()*30;                  // draw to button
+  }
+  const dx=tx-HACK.x, dy=ty-HACK.y, d=Math.hypot(dx,dy);
+  // compensate curl drift (approx integral of lateral accel)
+  const drift = curl*46;
+  const aimY = ty - drift;
+  const angle=Math.atan2(aimY-HACK.y, dx) + gauss()*.0062;
+  const speed=Math.sqrt(2*FRICTION*Math.max(d+extra,60)) * (1+gauss()*.028);
+  throwStone('ai', angle, clamp(speed,170,540), curl);
+}
+
+/* ---------------- flow ---------------- */
+function setMsg(main, sub){ $('msg').textContent=main; if(sub!==undefined)
+  document.querySelector('.msg small').textContent =
+    sub || '鼠标瞄准 · 按住蓄力松开投壶 · Q/E 旋转 · 滑动中按住鼠标/空格刷冰 · 方向键微调 · R 重开 · M 静音'; }
+function showBanner(title,text,big,btn,cb){
+  $('banTitle').textContent=title; $('banText').innerHTML=text;
+  $('banBig').textContent=big||''; $('banBtn').textContent=btn;
+  $('banner').classList.remove('hidden'); S.bannerCb=cb;
+}
+function hideBanner(){ $('banner').classList.add('hidden'); }
+function startEnd(){
+  S.stones=[]; S.thrown={you:0,ai:0}; S.moving=null; S.trail=[]; S.particles=[];
+  S.turn=other(S.hammer);                       // hammer throws last
+  hideBanner(); updateHUD(); nextTurn();
+}
+function nextTurn(){
+  if(S.thrown.you>=STONES_PER_END && S.thrown.ai>=STONES_PER_END){ finishEnd(); return; }
+  S.turn = (S.thrown[S.turn]>=STONES_PER_END) ? other(S.turn) : S.turn;
+  updateHUD();
+  if(S.turn==='you'){
+    S.phase='aim'; S.power=0; S.curl=0;
+    setMsg(`第 ${S.end} 局 · 轮到你投壶（还剩 ${stonesLeft('you')} 壶）${S.hammer==='you'?' · 你握 hammer 🔨':''}`);
+  } else {
+    S.phase='aiWait'; S.aiTimer=0.9;
+    setMsg(`第 ${S.end} 局 · AI 思考中…${S.hammer==='ai'?' AI 握 hammer 🔨':''}`);
+  }
+}
+function afterShot(){
+  S.moving=null; S.sweeping=false; sweepSound(false);
+  const sc=scoreEnd();
+  const shotTxt = sc.shot ? `当前 shot rock 是${teamName(sc.shot.team)}的壶，暂得 ${sc.pts} 分` : '营垒里还没有壶';
+  setMsg(shotTxt+'。');
+  S.turn=other(S.turn);
+  setTimeout(()=>{ if(S.phase==='moving'||S.phase==='settling') nextTurn(); }, 650);
+  S.phase='settling';
+}
+function finishEnd(){
+  const sc=scoreEnd();
+  let title, text;
+  if(sc.team){ S.score[sc.team]+=sc.pts;
+    title=`第 ${S.end} 局 · ${teamName(sc.team)} 得 ${sc.pts} 分`;
+    S.hammer=other(sc.team);                    // scoring team gives up hammer
+  } else { title=`第 ${S.end} 局 · 空局`; }      // blank end: hammer retained
+  text=`总比分 你 ${S.score.you} : ${S.score.ai} AI。` +
+    (S.end<ENDS ? `下一局 hammer 🔨 在${teamName(S.hammer)}手里（后投）。` : '');
+  tone(660,.22,'sine',.12); setTimeout(()=>tone(880,.3,'sine',.12),140);
+  updateHUD();
+  if(S.end>=ENDS){
+    S.phase='matchEnd';
+    const win = S.score.you>S.score.ai ? '🏆 你赢了！' : S.score.you<S.score.ai ? 'AI 赢了这一场' : '🤝 平局';
+    showBanner(win, `4 局打完。${text}`, `你 ${S.score.you} : ${S.score.ai} AI`, '再来一场',
+      ()=>{ newMatch(); S.phase='aim'; startEnd(); });
+    setMsg('比赛结束。');
+  } else {
+    S.phase='endScore';
+    showBanner(title, text, `你 ${S.score.you} : ${S.score.ai} AI`, `开始第 ${S.end+1} 局`,
+      ()=>{ S.end++; startEnd(); });
+  }
+}
+function updateHUD(){
+  $('sbEnd').textContent=`${S.end}/${ENDS}`;
+  $('sbYou').textContent=S.score.you; $('sbAi').textContent=S.score.ai;
+  $('hamYou').style.visibility = S.hammer==='you'?'visible':'hidden';
+  $('hamAi').style.visibility  = S.hammer==='ai'?'visible':'hidden';
+  const pips=t=>'●'.repeat(stonesLeft(t))+'○'.repeat(STONES_PER_END-stonesLeft(t));
+  $('pipsYou').textContent=pips('you'); $('pipsAi').textContent=pips('ai');
+  $('sbTurn').textContent = S.phase==='menu' ? '—' :
+    (S.turn==='you' ? '▶ 你投' : '▶ AI投');
+  $('powBar').style.width=(S.power*100)+'%';
+  $('powVal').textContent=Math.round(S.power*100)+'%';
+  const cb=$('curlBar');
+  cb.style.width=Math.abs(S.curl)*50+'%';
+  cb.style.left=(S.curl<0?50-Math.abs(S.curl)*50:50)+'%';
+  $('curlVal').textContent = Math.abs(S.curl)<.05?'直':(S.curl>0?'右旋 ':'左旋 ')+Math.round(Math.abs(S.curl)*100)+'%';
+}
+
+/* ---------------- rendering ---------------- */
+function drawStone(c,st){
+  const col = st.team==='you'?COL.you:COL.ai, dark=st.team==='you'?COL.youDark:COL.aiDark;
+  c.save(); c.translate(st.x,st.y);
+  c.beginPath(); c.ellipse(3,6,STONE_R,STONE_R*.82,0,0,6.29);
+  c.fillStyle='rgba(2,10,24,.45)'; c.fill();                       // shadow
+  const g=c.createRadialGradient(-6,-7,3,0,0,STONE_R+2);
+  g.addColorStop(0,'#f4f9fd'); g.addColorStop(.55,'#b9c9d6'); g.addColorStop(1,'#6d8296');
+  c.beginPath(); c.arc(0,0,STONE_R,0,6.29); c.fillStyle=g; c.fill();
+  c.strokeStyle='rgba(20,40,60,.55)'; c.lineWidth=1.5; c.stroke();
+  c.beginPath(); c.arc(0,0,STONE_R-4.5,0,6.29);
+  c.strokeStyle='rgba(90,115,135,.5)'; c.lineWidth=2; c.stroke();  // running band
+  const hg=c.createRadialGradient(-4,-5,2,0,0,11);
+  hg.addColorStop(0,'#ffffff'); hg.addColorStop(.25,col); hg.addColorStop(1,dark);
+  c.beginPath(); c.arc(0,0,10.5,0,6.29); c.fillStyle=hg; c.fill();
+  c.save(); c.rotate(st.rot);                                       // handle
+  c.fillStyle='rgba(255,255,255,.92)';
+  roundRectPath(c,-8,-2.6,16,5.2,2.6); c.fill();
+  c.beginPath(); c.arc(8,0,3.4,0,6.29); c.fillStyle=dark; c.fill();
+  c.restore();
+  c.beginPath(); c.arc(-6,-7,4.5,0,6.29); c.fillStyle='rgba(255,255,255,.55)'; c.fill();
+  c.restore();
+}
+function roundRectPath(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y);
+  c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+
+function aimPreview(){
+  // simulate the shot path (no collisions) for dotted preview
+  const angle=Math.atan2(S.aim.y-HACK.y, S.aim.x-HACK.x);
+  const speed=190+S.power*330;
+  let x=HACK.x,y=HACK.y,vx=Math.cos(angle)*speed,vy=Math.sin(angle)*speed;
+  const pts=[]; const h=1/60;
+  for(let i=0;i<60*9;i++){
+    const sp=Math.hypot(vx,vy); if(sp<=0) break;
+    const curlA=S.curl*clamp(1500/(sp+70),0,13);
+    vx+=(-vy/sp)*curlA*h; vy+=(vx/sp)*curlA*h;
+    const ns=Math.max(0,sp-FRICTION*h), k=sp?ns/sp:0; vx*=k; vy*=k;
+    x+=vx*h; y+=vy*h;
+    if(i%5===0) pts.push({x,y});
+    if(y<SHEET.y||y>SHEET.y+SHEET.h||x>HOUSE.x+HOUSE.r+52) break;
+  }
+  return pts;
+}
+function draw(){
+  ctx.save();
+  if(S.shake>0){ ctx.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake); S.shake*=.82; if(S.shake<.2)S.shake=0; }
+  ctx.drawImage(ice,0,0);
+  // shot-rock highlight ring
+  const sc=scoreEnd();
+  if(sc.shot && S.phase!=='menu'){
+    const pulse=STONE_R+6+Math.sin(S.time*4)*2;
+    ctx.beginPath(); ctx.arc(sc.shot.x,sc.shot.y,pulse,0,6.29);
+    ctx.strokeStyle=COL.gold; ctx.lineWidth=2.5;
+    ctx.shadowColor=COL.gold; ctx.shadowBlur=12; ctx.stroke(); ctx.shadowBlur=0;
+    ctx.fillStyle=COL.gold; ctx.font='700 13px "Segoe UI",sans-serif'; ctx.textAlign='center';
+    ctx.fillText('SHOT', sc.shot.x, sc.shot.y-pulse-6);
+  }
+  // trail ribbon
+  for(const t of S.trail){
+    ctx.beginPath(); ctx.arc(t.x,t.y, t.sweep?13:8, 0, 6.29);
+    ctx.fillStyle=t.sweep?`rgba(255,209,102,${.20*t.life})`:`rgba(180,230,255,${.13*t.life})`;
+    ctx.fill();
+  }
+  // aim preview
+  if(S.phase==='aim'||S.phase==='charging'){
+    const pts=aimPreview();
+    pts.forEach((p,i)=>{
+      ctx.beginPath(); ctx.arc(p.x,p.y, i%2?3:4.2, 0, 6.29);
+      ctx.fillStyle=`rgba(255,209,102,${.95-i/pts.length*.55})`;
+      ctx.shadowColor=COL.gold; ctx.shadowBlur=8; ctx.fill(); ctx.shadowBlur=0;
+    });
+    if(pts.length){ const e=pts[pts.length-1];
+      ctx.beginPath(); ctx.arc(e.x,e.y,STONE_R,0,6.29);
+      ctx.strokeStyle='rgba(255,209,102,.85)'; ctx.lineWidth=2; ctx.setLineDash([6,5]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    // stone at hack
+    drawStone(ctx,{team:'you',x:HACK.x,y:HACK.y,rot:S.curl*1.2});
+    // broom target reticle
+    ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.arc(S.aim.x,S.aim.y,13,0,6.29); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(S.aim.x-20,S.aim.y); ctx.lineTo(S.aim.x-7,S.aim.y);
+    ctx.moveTo(S.aim.x+7,S.aim.y); ctx.lineTo(S.aim.x+20,S.aim.y);
+    ctx.moveTo(S.aim.x,S.aim.y-20); ctx.lineTo(S.aim.x,S.aim.y-7);
+    ctx.moveTo(S.aim.x,S.aim.y+7); ctx.lineTo(S.aim.x,S.aim.y+20); ctx.stroke();
+  }
+  // stones (moving last = on top)
+  const sorted=[...S.stones].sort((a,b)=>(a===S.moving?1:0)-(b===S.moving?1:0));
+  for(const st of sorted) if(st.alive) drawStone(ctx,st);
+  // sweeping broom + sparks
+  if(S.sweeping && S.moving && S.moving.alive && S.moving.team==='you'){
+    const m=S.moving, sp=Math.hypot(m.vx,m.vy)||1;
+    const fx=m.x+m.vx/sp*40, fy=m.y+m.vy/sp*40;
+    ctx.save(); ctx.translate(fx,fy); ctx.rotate(Math.atan2(m.vy,m.vx)+Math.sin(S.time*26)*.35);
+    ctx.strokeStyle='#ffd166'; ctx.lineWidth=4; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(0,-20); ctx.lineTo(0,20); ctx.stroke();
+    ctx.strokeStyle='rgba(255,209,102,.75)'; ctx.lineWidth=2;
+    for(let i=-18;i<=18;i+=6){ ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(13,i+3); ctx.stroke(); }
+    ctx.restore();
+    ctx.fillStyle='#ffd166'; ctx.font='800 17px "Segoe UI",sans-serif'; ctx.textAlign='center';
+    ctx.shadowColor='#ffd166'; ctx.shadowBlur=10;
+    ctx.fillText('SWEEP! 刷冰', m.x, m.y-38); ctx.shadowBlur=0;
+  }
+  for(const p of S.particles){
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.29);
+    ctx.globalAlpha=clamp(p.life*1.8,0,1); ctx.fillStyle=p.col; ctx.fill(); ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+
+/* ---------------- main loop ---------------- */
+let lastT=performance.now();
+function frame(now){
+  const dt=clamp((now-lastT)/1000,0,.033); lastT=now; S.time+=dt;
+  if(S.phase==='charging'){
+    S.power=clamp(S.power+dt/1.5,0,1); updateHUD();
+  }
+  if(S.phase==='aiWait'){
+    S.aiTimer-=dt; if(S.aiTimer<=0) aiThrow();
+  }
+  if(S.phase==='moving'||S.phase==='settling'){
+    stepPhysics(dt);
+    if(S.phase==='moving' && allStopped()) afterShot();
+  } else if(S.particles.length||S.trail.length){ stepPhysics(dt); }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- input ---------------- */
+function canvasPos(e){
+  const r=cv.getBoundingClientRect();
+  return {x:(e.clientX-r.left)/r.width*W, y:(e.clientY-r.top)/r.height*H};
+}
+cv.addEventListener('pointermove',e=>{
+  const p=canvasPos(e);
+  if(S.phase==='aim'||S.phase==='charging'){
+    S.aim.x=clamp(p.x,HACK.x+120,W-40); S.aim.y=clamp(p.y,SHEET.y+16,SHEET.y+SHEET.h-16);
+  }
+});
+cv.addEventListener('pointerdown',e=>{
+  audio();
+  if(S.phase==='aim'){ S.phase='charging'; S.power=0; }
+  else if(S.phase==='moving' && S.moving && S.moving.team==='you'){ S.sweeping=true; sweepSound(true); }
+});
+window.addEventListener('pointerup',()=>{
+  if(S.phase==='charging'){
+    const angle=Math.atan2(S.aim.y-HACK.y,S.aim.x-HACK.x);
+    throwStone('you',angle,190+S.power*330,S.curl);
+    S.power=0; updateHUD();
+  }
+  if(S.sweeping){ S.sweeping=false; sweepSound(false); }
+});
+const keys={};
+window.addEventListener('keydown',e=>{
+  keys[e.key.toLowerCase()]=true;
+  if(e.key===' '){ e.preventDefault(); audio();
+    if(S.phase==='aim'){ S.phase='charging'; S.power=0; }
+    else if(S.phase==='moving' && S.moving && S.moving.team==='you'){ S.sweeping=true; sweepSound(true); } }
+  if(e.key.toLowerCase()==='q'){ S.curl=clamp(S.curl-.2,-1,1); updateHUD(); }
+  if(e.key.toLowerCase()==='e'){ S.curl=clamp(S.curl+.2,-1,1); updateHUD(); }
+  if(e.key==='ArrowUp'){ S.aim.y=clamp(S.aim.y-8,SHEET.y+16,SHEET.y+SHEET.h-16); e.preventDefault(); }
+  if(e.key==='ArrowDown'){ S.aim.y=clamp(S.aim.y+8,SHEET.y+16,SHEET.y+SHEET.h-16); e.preventDefault(); }
+  if(e.key==='ArrowLeft'){ S.curl=clamp(S.curl-.1,-1,1); updateHUD(); }
+  if(e.key==='ArrowRight'){ S.curl=clamp(S.curl+.1,-1,1); updateHUD(); }
+  if(e.key.toLowerCase()==='r') restart();
+  if(e.key.toLowerCase()==='m') toggleSound();
+});
+window.addEventListener('keyup',e=>{
+  keys[e.key.toLowerCase()]=false;
+  if(e.key===' '){
+    if(S.phase==='charging'){
+      const angle=Math.atan2(S.aim.y-HACK.y,S.aim.x-HACK.x);
+      throwStone('you',angle,190+S.power*330,S.curl); S.power=0; updateHUD();
+    }
+    if(S.sweeping){ S.sweeping=false; sweepSound(false); }
+  }
+});
+function toggleSound(){ muted=!muted; $('soundBtn').textContent=muted?'🔇':'🔊'; if(muted) sweepSound(false); }
+function restart(){ newMatch(); hideBanner(); startEnd(); setMsg('新比赛开始。'); }
+$('soundBtn').addEventListener('click',toggleSound);
+$('restartBtn').addEventListener('click',()=>{ audio(); restart(); });
+$('banBtn').addEventListener('click',()=>{ audio(); if(S.bannerCb) S.bannerCb(); });
+
+/* ---------------- staged scenes for screenshots / self-test ---------------- */
+function place(team,x,y){ const st={team,x,y,vx:0,vy:0,spin:0,rot:Math.random()*6.28,alive:true,id:S.stones.length};
+  S.stones.push(st); S.thrown[team]++; return st; }
+function stage(name){
+  newMatch(); hideBanner();
+  if(name==='aim'){
+    S.end=2; S.score={you:3,ai:2}; S.hammer='you'; S.turn='you'; S.phase='aim';
+    place('ai',HOUSE.x-18,HOUSE.y-34); place('you',HOUSE.x+38,HOUSE.y+44);
+    place('ai',HOUSE.x-238,HOUSE.y-58); place('you',HOUSE.x-96,HOUSE.y+88);
+    S.thrown.you=2; S.thrown.ai=2;
+    S.aim={x:HOUSE.x-8,y:HOUSE.y-6}; S.curl=.45; S.power=.36;
+    setMsg('第 2 局 · 轮到你投壶（还剩 2 壶）· 你握 hammer 🔨');
+  } else if(name==='sweep'){
+    S.end=3; S.score={you:4,ai:4}; S.hammer='ai'; S.turn='you';
+    place('ai',HOUSE.x-6,HOUSE.y+18); place('you',HOUSE.x+52,HOUSE.y-48);
+    place('ai',HOUSE.x-250,HOUSE.y+64);
+    S.thrown.you=2; S.thrown.ai=2;
+    const st=place('you',640,262); st.vx=215; st.vy=26; st.spin=.5;
+    S.moving=st; S.phase='moving'; S.sweeping=true;
+    for(let i=0;i<46;i++) S.trail.push({x:640-i*7.4,y:262-i*1.05,life:1-i/60,sweep:true});
+    for(let i=0;i<42;i++) S.particles.push({x:676+(Math.random()-.5)*64,y:266+(Math.random()-.5)*64,
+      vx:-60+Math.random()*70,vy:(Math.random()-.5)*90,life:.6,
+      col:Math.random()<.5?'#ffd166':'#aef3ff',r:1.6+Math.random()*2.4});
+    setMsg('壶出手了 — 按住鼠标/空格刷冰！');
+  } else if(name==='score'){
+    S.end=3; S.score={you:4,ai:4}; S.hammer='you'; S.turn='ai'; S.phase='settling';
+    place('you',HOUSE.x-10,HOUSE.y-12); place('you',HOUSE.x+44,HOUSE.y+30);
+    place('ai',HOUSE.x-64,HOUSE.y+52); place('ai',HOUSE.x+92,HOUSE.y-70);
+    place('you',HOUSE.x-240,HOUSE.y-54); place('ai',HOUSE.x-150,HOUSE.y+118);
+    S.thrown.you=3; S.thrown.ai=3;
+    for(let i=0;i<30;i++) S.trail.push({x:HOUSE.x-10-i*6,y:HOUSE.y-12-i*2.2,life:1-i/46,sweep:i<16});
+    setMsg('当前 shot rock 是你的壶，暂得 2 分。');
+  } else if(name==='final'){
+    S.end=4; S.score={you:6,ai:5}; S.hammer='ai'; S.turn='ai'; S.phase='matchEnd';
+    place('you',HOUSE.x-14,HOUSE.y+8); place('you',HOUSE.x+40,HOUSE.y-38);
+    place('ai',HOUSE.x-58,HOUSE.y-58); place('ai',HOUSE.x+86,HOUSE.y+64);
+    place('you',HOUSE.x-236,HOUSE.y+56); place('ai',HOUSE.x-128,HOUSE.y-112);
+    S.thrown.you=4; S.thrown.ai=4;
+    showBanner('🏆 你赢了！','4 局打完。最后一局你守住营垒，锁定胜局。','你 6 : 5 AI','再来一场',
+      ()=>{ newMatch(); startEnd(); });
+    setMsg('比赛结束。');
+  }
+  updateHUD(); draw();
+}
+function selfTest(){
+  // deterministic logic check: player shot, AI shot, collision, scoring, hammer
+  newMatch(); hideBanner(); startEnd();               // hammer=you, AI first
+  const log=[];
+  log.push('turn1='+S.turn);
+  aiThrow();
+  for(let i=0;i<60*14 && !allStopped();i++) stepPhysics(1/60);
+  log.push('aiStoneAlive='+S.stones[0].alive+' x='+Math.round(S.stones[0].x));
+  S.phase='aim'; S.turn='you';
+  throwStone('you', Math.atan2(HOUSE.y-HACK.y,HOUSE.x-HACK.x), 305, .4);
+  S.sweeping=true;
+  for(let i=0;i<60*14 && !allStopped();i++) stepPhysics(1/60);
+  S.sweeping=false;
+  log.push('youStone x='+Math.round(S.stones[1].x)+' y='+Math.round(S.stones[1].y));
+  // collision: fire straight at a placed stone
+  const target=place('ai',760,310);
+  throwStone('you',0,430,0);
+  for(let i=0;i<60*14 && !allStopped();i++) stepPhysics(1/60);
+  log.push('collisionTargetMoved='+(Math.abs(target.x-760)>8));
+  const sc=scoreEnd(); log.push('score='+sc.team+'/'+sc.pts);
+  S.end=4; S.score={you:5,ai:5}; S.thrown={you:4,ai:4}; finishEnd();
+  log.push('matchEndPhase='+S.phase+' final='+S.score.you+'-'+S.score.ai);
+  const el=document.createElement('div'); el.id='autotest';
+  el.textContent='AUTOTEST '+log.join(' ');
+  document.body.appendChild(el);
+  document.title='AUTOTEST '+log.join(' ');
+  return log;
+}
+window.__curling={get state(){return S;}, stage, selfTest, throwStone, aiThrow, scoreEnd, stepPhysics, allStopped, startEnd, newMatch};
+
+newMatch();
+const params=new URLSearchParams(location.search);
+if(params.get('shot')) stage(params.get('shot'));
+else if(params.get('autotest')) selfTest();
+else { S.phase='menu'; updateHUD(); }
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
